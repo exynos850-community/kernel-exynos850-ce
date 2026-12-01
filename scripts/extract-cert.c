@@ -6,6 +6,10 @@
  * Authors: David Howells <dhowells@redhat.com>
  *          David Woodhouse <dwmw2@infradead.org>
  *
+ * Changes:
+ *      - Ported to OpenSSL 3
+ *        ubelstahl <ubelstahl@disroot.org>
+ *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public License
  * as published by the Free Software Foundation; either version 2.1
@@ -21,7 +25,9 @@
 #include <openssl/bio.h>
 #include <openssl/pem.h>
 #include <openssl/err.h>
-#include <openssl/engine.h>
+#include <openssl/ui.h>
+#include <openssl/store.h>
+#include <openssl/x509.h>
 
 #define PKEY_ID_PKCS7 2
 
@@ -36,15 +42,16 @@ void format(void)
 static void display_openssl_errors(int l)
 {
 	const char *file;
-	char buf[120];
-	int e, line;
+	char buf[160];
+	unsigned long e;
+	int line;
 
 	if (ERR_peek_error() == 0)
 		return;
-	fprintf(stderr, "At main.c:%d:\n", l);
+	fprintf(stderr, "At %s:%d:\n", __FILE__, l);
 
 	while ((e = ERR_get_error_line(&file, &line))) {
-		ERR_error_string(e, buf);
+		ERR_error_string_n(e, buf, sizeof(buf));
 		fprintf(stderr, "- SSL %s: %s:%d\n", buf, file, line);
 	}
 }
@@ -66,12 +73,34 @@ static void drain_openssl_errors(void)
 		if (__cond) {				\
 			err(1, fmt, ## __VA_ARGS__);	\
 		}					\
-	} while(0)
+	} while (0)
 
 static const char *key_pass;
 static BIO *wb;
 static char *cert_dst;
 int kbuild_verbose;
+
+static int ui_read_pin(UI *ui, UI_STRING *uis)
+{
+	if (UI_get_string_type(uis) == UIT_PROMPT ||
+	    UI_get_string_type(uis) == UIT_VERIFY) {
+		if (key_pass) {
+			UI_set_result(ui, uis, key_pass);
+			return 1;
+		}
+	}
+	return UI_method_get_reader(UI_OpenSSL())(ui, uis);
+}
+
+static UI_METHOD *create_pin_ui_method(void)
+{
+	UI_METHOD *method = UI_create_method("extract-cert PIN method");
+
+	ERR(!method, "UI_create_method");
+	ERR(UI_method_set_reader(method, ui_read_pin) < 0,
+	    "UI_method_set_reader");
+	return method;
+}
 
 static void write_cert(X509 *x509)
 {
@@ -91,13 +120,10 @@ int main(int argc, char **argv)
 {
 	char *cert_src;
 
-	OpenSSL_add_all_algorithms();
-	ERR_load_crypto_strings();
 	ERR_clear_error();
 
-	kbuild_verbose = atoi(getenv("KBUILD_VERBOSE")?:"0");
-
-        key_pass = getenv("KBUILD_SIGN_PIN");
+	kbuild_verbose = atoi(getenv("KBUILD_VERBOSE") ?: "0");
+	key_pass = getenv("KBUILD_SIGN_PIN");
 
 	if (argc != 3)
 		format();
@@ -112,28 +138,36 @@ int main(int argc, char **argv)
 		fclose(f);
 		exit(0);
 	} else if (!strncmp(cert_src, "pkcs11:", 7)) {
-		ENGINE *e;
-		struct {
-			const char *cert_id;
-			X509 *cert;
-		} parms;
+		UI_METHOD *ui_method = create_pin_ui_method();
+		OSSL_STORE_CTX *store;
+		bool found = false;
 
-		parms.cert_id = cert_src;
-		parms.cert = NULL;
+		store = OSSL_STORE_open(cert_src, ui_method, NULL, NULL, NULL);
+		ERR(!store, "OSSL_STORE_open(%s)", cert_src);
 
-		ENGINE_load_builtin_engines();
-		drain_openssl_errors();
-		e = ENGINE_by_id("pkcs11");
-		ERR(!e, "Load PKCS#11 ENGINE");
-		if (ENGINE_init(e))
-			drain_openssl_errors();
-		else
-			ERR(1, "ENGINE_init");
-		if (key_pass)
-			ERR(!ENGINE_ctrl_cmd_string(e, "PIN", key_pass, 0), "Set PKCS#11 PIN");
-		ENGINE_ctrl_cmd(e, "LOAD_CERT_CTRL", 0, &parms, NULL, 1);
-		ERR(!parms.cert, "Get X.509 from PKCS#11");
-		write_cert(parms.cert);
+		while (!OSSL_STORE_eof(store)) {
+			OSSL_STORE_INFO *info = OSSL_STORE_load(store);
+
+			if (!info) {
+				if (OSSL_STORE_error(store))
+					ERR(1, "OSSL_STORE_load(%s)", cert_src);
+				break;
+			}
+
+			if (OSSL_STORE_INFO_get_type(info) == OSSL_STORE_INFO_CERT) {
+				X509 *x509 = OSSL_STORE_INFO_get0_CERT(info);
+
+				ERR(!x509, "OSSL_STORE_INFO_get0_CERT");
+				write_cert(x509);
+				found = true;
+			}
+
+			OSSL_STORE_INFO_free(info);
+		}
+
+		ERR(!found, "Get X.509 from PKCS#11");
+		OSSL_STORE_close(store);
+		UI_destroy_method(ui_method);
 	} else {
 		BIO *b;
 		X509 *x509;
@@ -153,9 +187,13 @@ int main(int argc, char **argv)
 			}
 			ERR(!x509, "%s", cert_src);
 			write_cert(x509);
+			X509_free(x509);
 		}
+
+		BIO_free(b);
 	}
 
+	drain_openssl_errors();
 	BIO_free(wb);
 
 	return 0;
