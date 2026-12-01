@@ -110,3 +110,4 @@ scripts/kconfig/zconf.tab.c
 usr/.initramfs_data.cpio.d
 .ukbuild-files
 .tmp_versions
+.tmp_*.ver
