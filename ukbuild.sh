@@ -136,6 +136,7 @@ mrproper() {
         ".tmp_vmlinux2"
         "usr/.initramfs_data.cpio.d"
         ".config"
+        ".tmp_versions"
     )
 
     for rel in "${exact_files[@]}"; do
