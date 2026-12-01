@@ -1,0 +1,14 @@
+# -------------------------------------
+# Configure your kernel from below.
+# -------------------------------------
+
+NAME="exynos850-m12nsxx"
+DEFCONFIG="exynos850-m12nsxx_defconfig"
+KVERSION="4.19.312"
+
+PLATFORM_VERSION=13
+ANDROID_MAJOR_VERSION=t
+
+ARCH=arm64
+SUBARCH=arm64
+LTO=full
