@@ -29,4 +29,9 @@ To clean all build artifacts, use the command below:
 ```
 
 ### Patches
+To apply a patch, use the command below:
+```sh
+git apply patches/PATCH_NAME_HERE.patch
+```
+
 If you want to submit your patches to this repository, make sure to add them inside `patches/` directory and commit them to your own fork, create a [Pull Request](https://docs.github.com/en/pull-requests/reference/pull-requests) so we can inspect them and add them if they are suitable.
