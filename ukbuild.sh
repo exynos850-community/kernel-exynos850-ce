@@ -474,14 +474,15 @@ perform_build() {
 
     if [ -d "$SCRIPT_DIR/anykernel" ]; then
         echo ":: AnyKernel found, building AnyKernel artifacts"
+        local kver="${ENVMAP[VERSION]}.${ENVMAP[PATCHLEVEL]}.${ENVMAP[SUBLEVEL]}${ENVMAP[EXTRAVERSION]}"
         rm -rf "$CACHE_DIR/anykernel_package"
         mkdir -p "$CACHE_DIR/anykernel_package"
         cp -a "$SCRIPT_DIR/anykernel/." "$CACHE_DIR/anykernel_package/"
-        echo -e "$NAME $KVERSION\nBuilt using UKBuild\nUKBuild by ubelstahl, 2026.\n" > "$CACHE_DIR/anykernel_package/version"
+        echo -e "${ENVMAP[NAME]} $kver\nBuilt using UKBuild\nUKBuild by ubelstahl, 2026.\n" > "$CACHE_DIR/anykernel_package/version"
         cp "$BUILT_IMAGE" "$CACHE_DIR/anykernel_package/"
         (
             cd "$CACHE_DIR/anykernel_package/"
-            zip -r "$ARTIF_DIR/${NAME}-anykernel.zip" .
+            zip -r "$ARTIF_DIR/${ENVMAP[NAME]}-$kver-anykernel.zip" .
         )
     fi
 
