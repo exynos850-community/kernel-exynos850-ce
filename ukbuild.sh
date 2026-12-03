@@ -445,6 +445,11 @@ perform_build() {
         value="${value%\'}"
         value="${value#\'}"
 
+        # Make EXTRA_VERSION use PATCH_VERSTR in env
+        if [[ "$key" == "EXTRAVERSION" ]]; then
+            value="${value}${PATCH_VERSTR}"
+        fi
+
         ENVMAP["$key"]="$value"
     done < "$1"
 
