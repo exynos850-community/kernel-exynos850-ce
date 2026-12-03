@@ -90,11 +90,26 @@ jobs:
                   PATCH_VERSTR: ${{ matrix.variant.verstr }}
               run: ./ukbuild.sh "${{ matrix.device }}"
 
-            - name: Upload artifacts
+            - name: Locate AnyKernel artifact
+              id: artifact
+              run: |
+                  set -euo pipefail
+                  matches=(.ukbuild_files/artifacts/*-anykernel.zip)
+                  if [ ! -e "${matches[0]}" ]; then
+                      echo "No *-anykernel.zip found in .ukbuild_files/artifacts" >&2
+                      exit 1
+                  fi
+                  if [ "${#matches[@]}" -gt 1 ]; then
+                      echo "Expected exactly one *-anykernel.zip, found ${#matches[@]}: ${matches[*]}" >&2
+                      exit 1
+                  fi
+                  echo "file=${matches[0]}" >> "$GITHUB_OUTPUT"
+
+            - name: Upload AnyKernel artifact
               uses: actions/upload-artifact@v7
               with:
-                  name: kernel-${{ matrix.device }}-${{ matrix.variant.name }}-${{ needs.version.outputs.version }}
-                  path: .ukbuild-files/artifacts/*
+                  path: ${{ steps.artifact.outputs.file }}
+                  archive: false
                   if-no-files-found: error
 
     release:
