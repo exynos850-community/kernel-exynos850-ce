@@ -10,7 +10,7 @@
 This repository contains the [Linux 4.19 kernel source tree](https://opensource.samsung.com/uploadList) for the <b>Samsung Exynos 850</b> platform <i>(targeting devices such as Galaxy M12/A12/A21s/A13/M13 variants)</i>, paired with the UKBuild legacy kernel builder and source-tree cleanup utility.
 
 > [!WARNING]
-> This repository is experimental and currently WIP! It only builds for M127XX devices.
+> This repository is experimental and currently WIP! It only builds for M127XX and A127XX devices.
 
 ### Build
 Build the kernel using the command below, it will automatically install any needed dependencies, build the kernel and package it as an AnyKernel flashable zip (only when the repository root contains 'anykernel' directory) inside a custom artifacts folder:
