@@ -66,7 +66,8 @@ simple-targets := oldconfig allnoconfig allyesconfig allmodconfig \
 PHONY += $(simple-targets)
 
 $(simple-targets): $(obj)/conf
-	$< $(silent) --$@ $(Kconfig)
+	@echo "   Running target '$@' on '$(Kconfig)'"
+	@$< $(silent) --$@ $(Kconfig)
 
 PHONY += oldnoconfig silentoldconfig savedefconfig defconfig
 

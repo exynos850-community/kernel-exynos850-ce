@@ -266,9 +266,9 @@ class IntegrityRoutine(ELF):
         all_covered_size = 0
         for addr_start, addr_end in addrs_for_hmac:
             all_covered_size += addr_end - addr_start
-        print("Symbol covered bytes len: {} ".format(self.utils.human_size(symbol_covered_size - skipped_bytes_size)))
-        print("All covered bytes len   : {} ".format(self.utils.human_size(all_covered_size)))
-        print("Skipped bytes len       : {} ".format(self.utils.human_size(skipped_bytes_size)))
+        print("   Symbol covered bytes len: {} ".format(self.utils.human_size(symbol_covered_size - skipped_bytes_size)))
+        print("   All covered bytes len   : {} ".format(self.utils.human_size(all_covered_size)))
+        print("   Skipped bytes len       : {} ".format(self.utils.human_size(skipped_bytes_size)))
 
     def dump_covered_bytes(self, vaddr_seq, out_file):
         """
@@ -322,10 +322,10 @@ class IntegrityRoutine(ELF):
         self.embed_bytes(self.get_symbol_by_name(module_name + "_buildtime_address").addr,
                         self.utils.to_bytearray(self.get_symbol_by_name(module_name + "_buildtime_address").addr))
 
-        print("HMAC for \"{}\" module is: {}".format(module_name, binascii.hexlify(digest)))
+        print("   HMAC for \"{}\" module is: {}".format(module_name, binascii.hexlify(digest)))
         if debug:
             self.print_covered_info(sec_sym, gaps, print_reloc_addrs=print_reloc_addrs, sort_by=sort_by,
                                     reverse=reverse)
             self.dump_covered_bytes(addrs_for_hmac, "covered_dump_for_" + module_name + ".bin")
 
-        print("FIPS integrity procedure has been finished for {}".format(module_name))
+        print("   FIPS integrity procedure has been finished for {}".format(module_name))

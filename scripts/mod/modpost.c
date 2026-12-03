@@ -57,7 +57,7 @@ PRINTF void fatal(const char *fmt, ...)
 {
 	va_list arglist;
 
-	fprintf(stderr, "FATAL: ");
+	fprintf(stderr, ":: Fatal: ");
 
 	va_start(arglist, fmt);
 	vfprintf(stderr, fmt, arglist);
@@ -70,7 +70,7 @@ PRINTF void warn(const char *fmt, ...)
 {
 	va_list arglist;
 
-	fprintf(stderr, "WARNING: ");
+	fprintf(stderr, ":: Warning: ");
 
 	va_start(arglist, fmt);
 	vfprintf(stderr, fmt, arglist);
@@ -81,7 +81,7 @@ PRINTF void merror(const char *fmt, ...)
 {
 	va_list arglist;
 
-	fprintf(stderr, "ERROR: ");
+	fprintf(stderr, ":: Error: ");
 
 	va_start(arglist, fmt);
 	vfprintf(stderr, fmt, arglist);
@@ -864,10 +864,8 @@ static void check_section(const char *modname, struct elf_info *elf,
 	if (sechdr->sh_type == SHT_PROGBITS &&
 	    !(sechdr->sh_flags & SHF_ALLOC) &&
 	    !match(sec, section_white_list)) {
-		warn("%s (%s): unexpected non-allocatable section.\n"
-		     "Did you forget to use \"ax\"/\"aw\" in a .S file?\n"
-		     "Note that for example <linux/init.h> contains\n"
-		     "section definitions for use in .S files.\n\n",
+		warn("%s (%s): unexpected non-allocatable section. "
+		     "Did you forget to use \"ax\"/\"aw\" in a .S file?\n",
 		     modname, sec);
 	}
 }
@@ -1991,7 +1989,7 @@ static void read_symbols(const char *modname)
 
 	license = get_modinfo(&info, "license");
 	if (!license && !is_vmlinux(modname))
-		warn("modpost: missing MODULE_LICENSE() in %s\n"
+		warn("modpost: missing MODULE_LICENSE() in %s. "
 		     "see include/linux/module.h for "
 		     "more information\n", modname);
 	while (license) {
@@ -2554,13 +2552,11 @@ int main(int argc, char **argv)
 		write_dump(dump_write);
 	if (sec_mismatch_count) {
 		if (!sec_mismatch_verbose) {
-			warn("modpost: Found %d section mismatch(es).\n"
-			     "To see full details build your kernel with:\n"
-			     "'make CONFIG_DEBUG_SECTION_MISMATCH=y'\n",
+			warn("modpost: Found %d section mismatch(es).\n",
 			     sec_mismatch_count);
 		}
 		if (sec_mismatch_fatal) {
-			fatal("modpost: Section mismatches detected.\n"
+			fatal("modpost: Section mismatches detected. "
 			      "Set CONFIG_SECTION_MISMATCH_WARN_ONLY=y to allow them.\n");
 		}
 	}

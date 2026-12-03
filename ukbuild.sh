@@ -467,8 +467,8 @@ perform_build() {
             echo ":: Reverting applied patches"
             for (( idx=${#APPLIED_PATCHES[@]}-1; idx>=0; idx-- )); do
                 local patch_file="${APPLIED_PATCHES[$idx]}"
-                echo ":: Reverting patch: $(basename "$patch_file")"
-                git apply -R < "$patch_file"
+                echo "   Reverting patch: $(basename "$patch_file")"
+                git apply -R --exclude=.config < "$patch_file"
             done
             APPLIED_PATCHES=()
         fi
@@ -480,7 +480,7 @@ perform_build() {
 
     local patches_str="${ENVMAP[UKBUILD_PATCHES]:-$UKBUILD_PATCHES}"
     if [[ -n "$patches_str" ]]; then
-        echo ":: Applying patches from UKBUILD_PATCHES"
+        echo ":: Patches detected, Applying them now."
         IFS=';' read -ra PATCH_LIST <<< "$patches_str"
         for p in "${PATCH_LIST[@]}"; do
             # Trim leading/trailing whitespace
@@ -494,12 +494,12 @@ perform_build() {
                 return 1
             fi
 
-            echo ":: Applying patch: ${p}.patch"
+            echo "   Applying patch: ${p}.patch"
             git apply "$patch_file" || return 1
             APPLIED_PATCHES+=("$patch_file")
         done
 
-        echo ":: Updating .config after patching"
+        echo "   Updating .config after patching"
         env PATH="$VPATH" "${MAKE_ARGS[@]}" make "${MAKE_ARGS[@]}" olddefconfig || return 1
     fi
 
@@ -509,11 +509,11 @@ perform_build() {
     find_built_image
 
     echo ":: Copying kernel image to artifacts directory"
-    cp "$BUILT_IMAGE" "$ARTIF_DIR"
+    local kver="${ENVMAP[VERSION]}.${ENVMAP[PATCHLEVEL]}.${ENVMAP[SUBLEVEL]}${ENVMAP[EXTRAVERSION]}"
+    cp "$BUILT_IMAGE" "$ARTIF_DIR/${ENVMAP[NAME]}_${kver}.img"
 
     if [ -d "$SCRIPT_DIR/anykernel" ]; then
-        echo ":: AnyKernel found, building AnyKernel artifacts"
-        local kver="${ENVMAP[VERSION]}.${ENVMAP[PATCHLEVEL]}.${ENVMAP[SUBLEVEL]}${ENVMAP[EXTRAVERSION]}"
+        echo "   AnyKernel found, building AnyKernel artifacts"
         rm -rf "$CACHE_DIR/anykernel_package"
         mkdir -p "$CACHE_DIR/anykernel_package"
         cp -a "$SCRIPT_DIR/anykernel/." "$CACHE_DIR/anykernel_package/"
@@ -521,11 +521,12 @@ perform_build() {
         cp "$BUILT_IMAGE" "$CACHE_DIR/anykernel_package/"
         (
             cd "$CACHE_DIR/anykernel_package/"
-            zip -r "$ARTIF_DIR/${ENVMAP[NAME]}-$kver-anykernel.zip" .
+            zip -q -r "$ARTIF_DIR/${ENVMAP[NAME]}-$kver-anykernel.zip" .
         )
     fi
 
-    cp "$SCRIPT_DIR/.config" "$ARTIF_DIR"
+    cp "$SCRIPT_DIR/.config" "$ARTIF_DIR/${ENVMAP[NAME]}_${kver}_config.txt"
+    rm "$SCRIPT_DIR/.config"
 }
 
 create_template() {
