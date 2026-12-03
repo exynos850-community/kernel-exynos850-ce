@@ -1,0 +1,118 @@
+name: UKBuild + Release
+
+on:
+    workflow_dispatch:
+
+jobs:
+    version:
+        name: Preparation for release
+        runs-on: ubuntu-24.04
+        outputs:
+            version: ${{ steps.meta.outputs.version }}
+            changelog: ${{ steps.meta.outputs.changelog }}
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+                  fetch-depth: 0
+
+            - name: Generate version and changelog
+              id: meta
+              run: |
+                  set -euo pipefail
+                  SHORT_SHA=$(git rev-parse --short HEAD)
+                  STAMP=$(date -u +'%m-%d-%S')
+                  VERSION="${SHORT_SHA}-${STAMP}"
+
+                  PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
+                  if [ -n "$PREV_TAG" ]; then
+                    COMMITS=$(git log --no-merges --pretty=format:'- `%h` %s (%an)' "${PREV_TAG}..HEAD")
+                    RANGE_HEADER="Changes since \`${PREV_TAG}\` (\`${SHORT_SHA}\`):"
+                  else
+                    COMMITS=$(git log --no-merges -n 30 --pretty=format:'- `%h` %s (%an)')
+                    RANGE_HEADER="Recent commits up to \`${SHORT_SHA}\`:"
+                  fi
+
+                  if [ -z "$COMMITS" ]; then
+                    COMMITS="- No new non-merge commits since \`${PREV_TAG}\`."
+                  fi
+
+                  {
+                    echo "version=${VERSION}"
+                    echo "changelog<<EOF"
+                    echo "### Kernel Build \`${VERSION}\`"
+                    echo ""
+                    echo "$RANGE_HEADER"
+                    echo ""
+                    echo "$COMMITS"
+                    echo "EOF"
+                  } >> "$GITHUB_OUTPUT"
+
+    build:
+        name: "Build kernel ${{ matrix.device }}-${{ matrix.variant.name }}"
+        needs: version
+        runs-on: ubuntu-24.04
+
+        strategy:
+            fail-fast: false
+            matrix:
+                device:
+                    - a12snsxx
+                    - m12nsxx
+                variant:
+                    - name: stock
+                      patches: ""
+                      verstr: ""
+                    - name: bore-maple
+                      patches: "bore-cpusched;maple-iosched"
+                      verstr: "-bore-maple"
+                    - name: ssu
+                      patches: "sukisu-full"
+                      verstr: "-ssu"
+                    - name: bore-maple-ssu
+                      patches: "bore-cpusched;maple-iosched;sukisu-full"
+                      verstr: "-bore-maple-ssu"
+
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+                  fetch-depth: 1
+
+            - name: Prepare UKBuild
+              run: chmod +x ./ukbuild.sh
+
+            - name: Build kernel
+              env:
+                  UKBUILD_PATCHES: ${{ matrix.variant.patches }}
+                  PATCH_VERSTR: ${{ matrix.variant.verstr }}
+              run: ./ukbuild.sh "${{ matrix.device }}"
+
+            - name: Upload artifacts
+              uses: actions/upload-artifact@v7
+              with:
+                  name: kernel-${{ matrix.device }}-${{ matrix.variant.name }}-${{ needs.version.outputs.version }}
+                  path: .ukbuild-files/artifacts/*
+                  if-no-files-found: error
+
+    release:
+        name: Publish release
+        needs: [version, build]
+        runs-on: ubuntu-24.04
+        steps:
+            - name: Download all artifacts
+              uses: actions/download-artifact@v8
+              with:
+                  path: release-assets
+
+            - name: Upload release
+              uses: softprops/action-gh-release@v3
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              with:
+                  tag_name: ${{ needs.version.outputs.version }}
+                  name: ${{ needs.version.outputs.version }}
+                  body: ${{ needs.version.outputs.changelog }}
+                  files: release-assets/**/*
