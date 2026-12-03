@@ -2,7 +2,7 @@
 # Configure your kernel from below.
 # -------------------------------------
 
-NAME="exynos850-ce"
+NAME="exynos850-ce-m12"
 DEFCONFIG="exynos850-m12nsxx_defconfig"
 
 VERSION=4
