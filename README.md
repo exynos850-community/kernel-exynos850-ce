@@ -34,4 +34,16 @@ To apply a patch, use the command below:
 git apply patches/PATCH_NAME_HERE.patch
 ```
 
+If you want to apply the patch for a specific build, you can also add it to `UKBUILD_PATCHES` environment variable like so:
+```sh
+export UKBUILD_PATCHES="<patches, seperated by semicolon>"
+./ukbuild.sh <target>
+```
+
+Here's an example that you can try:
+```sh
+export UKBUILD_PATCHES="boresched-4.19.111;mapleiosched-4.19.111"
+./ukbuild.sh m12nsxx
+```
+
 If you want to submit your patches to this repository, make sure to add them inside `patches/` directory and commit them to your own fork, create a [Pull Request](https://docs.github.com/en/pull-requests/reference/pull-requests) so we can inspect them and add them if they are suitable.
