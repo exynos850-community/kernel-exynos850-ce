@@ -461,8 +461,47 @@ perform_build() {
         "${ENVLIST[@]}"
     )
 
+    local APPLIED_PATCHES=()
+    revert_applied_patches() {
+        if (( ${#APPLIED_PATCHES[@]} > 0 )); then
+            echo ":: Reverting applied patches"
+            for (( idx=${#APPLIED_PATCHES[@]}-1; idx>=0; idx-- )); do
+                local patch_file="${APPLIED_PATCHES[$idx]}"
+                echo ":: Reverting patch: $(basename "$patch_file")"
+                git apply -R < "$patch_file"
+            done
+            APPLIED_PATCHES=()
+        fi
+    }
+    trap revert_applied_patches RETURN
+
     echo ":: Creating .config from given defconfig '${ENVMAP[DEFCONFIG]}'"
-    env PATH="$VPATH" "${MAKE_ARGS[@]}" make "${MAKE_ARGS[@]}" "${ENVMAP[DEFCONFIG]}"
+    env PATH="$VPATH" "${MAKE_ARGS[@]}" make "${MAKE_ARGS[@]}" "${ENVMAP[DEFCONFIG]}" || return 1
+
+    local patches_str="${ENVMAP[UKBUILD_PATCHES]:-$UKBUILD_PATCHES}"
+    if [[ -n "$patches_str" ]]; then
+        echo ":: Applying patches from UKBUILD_PATCHES"
+        IFS=';' read -ra PATCH_LIST <<< "$patches_str"
+        for p in "${PATCH_LIST[@]}"; do
+            # Trim leading/trailing whitespace
+            p="${p#"${p%%[![:space:]]*}"}"
+            p="${p%"${p##*[![:space:]]}"}"
+            [[ -z "$p" ]] && continue
+
+            local patch_file="$SCRIPT_DIR/patches/${p}.patch"
+            if [[ ! -f "$patch_file" ]]; then
+                echo "!! Error: Patch file not found: $patch_file" >&2
+                return 1
+            fi
+
+            echo ":: Applying patch: ${p}.patch"
+            git apply "$patch_file" || return 1
+            APPLIED_PATCHES+=("$patch_file")
+        done
+
+        echo ":: Updating .config after patching"
+        env PATH="$VPATH" "${MAKE_ARGS[@]}" make "${MAKE_ARGS[@]}" olddefconfig || return 1
+    fi
 
     echo ":: Building kernel"
     env PATH="$VPATH" "${MAKE_ARGS[@]}" make "${MAKE_ARGS[@]}" -j"$(nproc)"
